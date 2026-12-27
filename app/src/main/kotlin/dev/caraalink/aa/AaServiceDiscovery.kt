@@ -300,7 +300,11 @@ object AaServiceDiscovery {
             .int(2, config.touchHeight)
             .build()
 
-        val inputSource = AaProtobuf.Writer()
+        val inputSourceBuilder = AaProtobuf.Writer()
+        dev.caraalink.input.SteeringKeyMapper.SUPPORTED_AA_KEYCODES.forEach { code ->
+            inputSourceBuilder.int(1, code)      // keycodes_supported (repeated)
+        }
+        val inputSource = inputSourceBuilder
             .message(2, touchscreen)                 // touchscreen (repeated)
             .build()
 

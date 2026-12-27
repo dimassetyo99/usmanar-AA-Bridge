@@ -17,27 +17,28 @@ import androidx.compose.ui.unit.sp
 import dev.caraalink.connection.AppThemeMode
 
 object ErtigaPalette {
-    val Primary = Color(0xFF2563EB)
-    val PrimaryDark = Color(0xFF1D4ED8)
-    val Accent = Color(0xFF06B6D4)
+    val PrimaryLight = Color(0xFF2563EB)
+    val PrimaryDark = Color(0xFF3B82F6)
+    val PrimaryPressed = Color(0xFF1D4ED8)
+    val Accent = Color(0xFF0EA5E9)
 
-    val BackgroundLight = Color(0xFFF7F8FA)
+    val BackgroundLight = Color(0xFFF5F7FA)
     val SurfaceLight = Color(0xFFFFFFFF)
-    val SurfaceSubtleLight = Color(0xFFEEF1F6)
-    val BorderLight = Color(0xFFE2E6EE)
-    val TextPrimaryLight = Color(0xFF171B24)
-    val TextSecondaryLight = Color(0xFF697386)
+    val SurfaceSubtleLight = Color(0xFFEDF1F5)
+    val BorderLight = Color(0xFFDDE3EB)
+    val TextPrimaryLight = Color(0xFF0F172A)
+    val TextSecondaryLight = Color(0xFF64748B)
 
-    val BackgroundDark = Color(0xFF101318)
-    val SurfaceDark = Color(0xFF191E26)
-    val SurfaceSubtleDark = Color(0xFF222936)
-    val BorderDark = Color(0xFF2A3342)
-    val TextPrimaryDark = Color(0xFFF3F5F8)
-    val TextSecondaryDark = Color(0xFFA0A8B5)
+    val BackgroundDark = Color(0xFF0D1117)
+    val SurfaceDark = Color(0xFF161B22)
+    val SurfaceSubtleDark = Color(0xFF21262D)
+    val BorderDark = Color(0xFF30363D)
+    val TextPrimaryDark = Color(0xFFF0F6FC)
+    val TextSecondaryDark = Color(0xFF8B949E)
 
-    val Success = Color(0xFF16A34A)
-    val Warning = Color(0xFFD97706)
-    val Error = Color(0xFFDC2626)
+    val Success = Color(0xFF10B981)
+    val Warning = Color(0xFFF59E0B)
+    val Error = Color(0xFFEF4444)
 }
 
 @Immutable
@@ -65,8 +66,8 @@ private val LightErtigaColors = ErtigaColors(
     border = ErtigaPalette.BorderLight,
     textPrimary = ErtigaPalette.TextPrimaryLight,
     textSecondary = ErtigaPalette.TextSecondaryLight,
-    primary = ErtigaPalette.Primary,
-    primaryDark = ErtigaPalette.PrimaryDark,
+    primary = ErtigaPalette.PrimaryLight,
+    primaryDark = ErtigaPalette.PrimaryPressed,
     accent = ErtigaPalette.Accent,
     success = ErtigaPalette.Success,
     warning = ErtigaPalette.Warning,
@@ -81,8 +82,8 @@ private val DarkErtigaColors = ErtigaColors(
     border = ErtigaPalette.BorderDark,
     textPrimary = ErtigaPalette.TextPrimaryDark,
     textSecondary = ErtigaPalette.TextSecondaryDark,
-    primary = ErtigaPalette.Primary,
-    primaryDark = ErtigaPalette.PrimaryDark,
+    primary = ErtigaPalette.PrimaryDark,
+    primaryDark = ErtigaPalette.PrimaryLight,
     accent = ErtigaPalette.Accent,
     success = ErtigaPalette.Success,
     warning = ErtigaPalette.Warning,
@@ -92,10 +93,10 @@ private val DarkErtigaColors = ErtigaColors(
 val LocalErtigaColors = staticCompositionLocalOf { DarkErtigaColors }
 
 private val LightMaterialScheme = lightColorScheme(
-    primary = ErtigaPalette.Primary,
+    primary = ErtigaPalette.PrimaryLight,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = ErtigaPalette.PrimaryDark,
+    onPrimaryContainer = ErtigaPalette.PrimaryPressed,
     secondary = ErtigaPalette.Accent,
     onSecondary = Color.White,
     background = ErtigaPalette.BackgroundLight,
@@ -110,12 +111,12 @@ private val LightMaterialScheme = lightColorScheme(
 )
 
 private val DarkMaterialScheme = darkColorScheme(
-    primary = ErtigaPalette.Primary,
+    primary = ErtigaPalette.PrimaryDark,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1E3A8A),
-    onPrimaryContainer = Color(0xFFDBEAFE),
+    primaryContainer = Color(0xFF172554),
+    onPrimaryContainer = Color(0xFFBFDBFE),
     secondary = ErtigaPalette.Accent,
-    onSecondary = Color(0xFF002026),
+    onSecondary = Color(0xFF001F2E),
     background = ErtigaPalette.BackgroundDark,
     onBackground = ErtigaPalette.TextPrimaryDark,
     surface = ErtigaPalette.SurfaceDark,
@@ -131,15 +132,16 @@ private val ErtigaTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -163,7 +165,7 @@ private val ErtigaTypography = Typography(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 18.sp,
+        lineHeight = 19.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -176,32 +178,32 @@ private val ErtigaTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.2.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.6.sp,
     ),
 )
 
-/** Compatibility tokens kept for secondary screens during migration. */
+/** Compatibility tokens retained only for legacy DashParts helpers. */
 object Dash {
     val Background = ErtigaPalette.BackgroundDark
     val Tile = ErtigaPalette.SurfaceDark
     val TileBorder = ErtigaPalette.BorderDark
     val Track = ErtigaPalette.SurfaceSubtleDark
-    val Teal = ErtigaPalette.Primary
+    val Teal = ErtigaPalette.PrimaryDark
     val Cyan = ErtigaPalette.Accent
     val Amber = ErtigaPalette.Warning
     val Orange = ErtigaPalette.Warning
     val Text = ErtigaPalette.TextPrimaryDark
     val Muted = ErtigaPalette.TextSecondaryDark
-    val GlowTeal = Color(0xFF132238)
+    val GlowTeal = Color(0xFF172554)
     val GlowAmber = Color(0xFF2A1D0A)
-    val GlowIdle = Color(0xFF151C28)
+    val GlowIdle = Color(0xFF131922)
 }
 
 @Composable

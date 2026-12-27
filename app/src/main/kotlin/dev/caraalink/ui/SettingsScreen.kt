@@ -1,6 +1,8 @@
 package dev.caraalink.ui
 
 import android.content.Intent
+import android.view.KeyEvent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,21 +30,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.caraalink.R
 import dev.caraalink.connection.AppThemeMode
 import dev.caraalink.connection.ConnectionManager
 import dev.caraalink.connection.PreferredConnectionMode
+import dev.caraalink.input.SteeringKeyRouter
+import dev.caraalink.input.SteeringMediaSession
+import dev.caraalink.settings.AppSettings
 import dev.caraalink.settings.SettingsActivity
 import dev.caraalink.ui.theme.LocalErtigaColors
 import dev.caraalink.update.UpdateChecker
@@ -62,6 +68,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val colors = LocalErtigaColors.current
     val uiState by ConnectionManager.uiState.collectAsState()
+    var steeringEnabled by remember { mutableStateOf(AppSettings.steeringControlsEnabled(context)) }
 
     Column(
         modifier = Modifier
@@ -88,6 +95,58 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Steering Wheel Controls
+            SectionTitle(stringResource(R.string.steering_section))
+            ErtigaCard {
+                SettingToggleRow(
+                    title = stringResource(R.string.steering_toggle_title),
+                    subtitle = stringResource(R.string.steering_toggle_desc),
+                    checked = steeringEnabled,
+                    onCheckedChange = { enabled ->
+                        steeringEnabled = enabled
+                        AppSettings.setSteeringControlsEnabled(context, enabled)
+                        SteeringMediaSession.setActive(context, enabled && dev.caraalink.aa.AaSessionProbe.active?.isInputReady == true)
+                    },
+                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
+                Text(
+                    text = stringResource(R.string.steering_test_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.steering_test_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val buttons = listOf(
+                        Triple(R.string.steering_prev, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Prev"),
+                        Triple(R.string.steering_play_pause, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Play/Pause"),
+                        Triple(R.string.steering_next, KeyEvent.KEYCODE_MEDIA_NEXT, "Next"),
+                    )
+                    buttons.forEach { (labelRes, keyCode, labelText) ->
+                        SecondaryActionButton(
+                            modifier = Modifier.weight(1f),
+                            text = stringResource(labelRes),
+                            onClick = {
+                                val route = SteeringKeyRouter.sendTestKey(context, keyCode)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.steering_test_sent, labelText, route.name),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                        )
+                    }
+                }
+            }
+
             // Appearance / Theme
             SectionTitle(stringResource(R.string.settings_appearance))
             ErtigaCard {
@@ -97,69 +156,35 @@ fun SettingsScreen(
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val options = listOf(
+                SegmentedSelector(
+                    options = listOf(
                         AppThemeMode.SYSTEM to stringResource(R.string.theme_system),
                         AppThemeMode.LIGHT to stringResource(R.string.theme_light),
                         AppThemeMode.DARK to stringResource(R.string.theme_dark),
-                    )
-                    options.forEach { (mode, label) ->
-                        val selected = uiState.themeMode == mode
-                        ChipOption(
-                            modifier = Modifier.weight(1f),
-                            label = label,
-                            selected = selected,
-                            onClick = { ConnectionManager.setThemeMode(context, mode) },
-                        )
-                    }
-                }
+                    ),
+                    selected = uiState.themeMode,
+                    onSelect = { ConnectionManager.setThemeMode(context, it) },
+                )
             }
 
             // Connection & Reconnect
             SectionTitle(stringResource(R.string.settings_connection_section))
             ErtigaCard {
-                SettingToggleRow(
-                    title = stringResource(R.string.conn_auto_connect),
-                    subtitle = stringResource(R.string.conn_auto_connect_desc),
-                    checked = uiState.autoConnect,
-                    onCheckedChange = { ConnectionManager.setAutoConnect(context, it) },
-                )
-                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
-                SettingToggleRow(
-                    title = stringResource(R.string.conn_auto_reconnect),
-                    subtitle = stringResource(R.string.conn_auto_reconnect_desc),
-                    checked = uiState.autoReconnect,
-                    onCheckedChange = { ConnectionManager.setAutoReconnect(context, it) },
-                )
-                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
-
                 Text(
                     text = stringResource(R.string.conn_preferred_mode),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val modes = listOf(
+                SegmentedSelector(
+                    options = listOf(
                         PreferredConnectionMode.AUTOMATIC to "Auto",
                         PreferredConnectionMode.USB_PREFERRED to "USB",
                         PreferredConnectionMode.WIRELESS_PREFERRED to "Wireless",
-                    )
-                    modes.forEach { (mode, label) ->
-                        ChipOption(
-                            modifier = Modifier.weight(1f),
-                            label = label,
-                            selected = uiState.preferredMode == mode,
-                            onClick = { ConnectionManager.setPreferredMode(context, mode) },
-                        )
-                    }
-                }
+                    ),
+                    selected = uiState.preferredMode,
+                    onSelect = { ConnectionManager.setPreferredMode(context, it) },
+                )
 
                 HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
 
@@ -169,19 +194,11 @@ fun SettingsScreen(
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(15, 30, 45, 60).forEach { sec ->
-                        ChipOption(
-                            modifier = Modifier.weight(1f),
-                            label = "${sec}s",
-                            selected = uiState.timeoutSeconds == sec,
-                            onClick = { ConnectionManager.setTimeoutSeconds(context, sec) },
-                        )
-                    }
-                }
+                SegmentedSelector(
+                    options = listOf(15, 30, 45, 60).map { it to "${it}s" },
+                    selected = uiState.timeoutSeconds,
+                    onSelect = { ConnectionManager.setTimeoutSeconds(context, it) },
+                )
 
                 HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
 
@@ -191,19 +208,11 @@ fun SettingsScreen(
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(3, 5, 8).forEach { count ->
-                        ChipOption(
-                            modifier = Modifier.weight(1f),
-                            label = "${count}x",
-                            selected = uiState.maxReconnectAttempts == count,
-                            onClick = { ConnectionManager.setMaxReconnectAttempts(context, count) },
-                        )
-                    }
-                }
+                SegmentedSelector(
+                    options = listOf(3, 5, 8).map { it to "${it}x" },
+                    selected = uiState.maxReconnectAttempts,
+                    onSelect = { ConnectionManager.setMaxReconnectAttempts(context, it) },
+                )
             }
 
             // Diagnostics & Advanced
@@ -257,7 +266,7 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -294,9 +303,9 @@ private fun SettingsNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 10.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -312,33 +321,5 @@ private fun SettingsNavRow(
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             }
         }
-    }
-}
-
-@Composable
-private fun ChipOption(
-    modifier: Modifier,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = LocalErtigaColors.current
-    val bg = if (selected) colors.primary else colors.surfaceSubtle
-    val fg = if (selected) Color.White else colors.textSecondary
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = fg,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
     }
 }

@@ -25,8 +25,6 @@ class CarSession(
     private val accessory: UsbAccessory?,
     /** Wireless sessions hand the running Android Auto session to the next car link instead of closing it. */
     private val keepAndroidAuto: Boolean = false,
-    /** Once a month, a fresh connection shows the support page before Android Auto. */
-    private val showSupportPage: Boolean = false,
     private val onEnded: (String) -> Unit,
 ) : MirrorHost {
 
@@ -42,6 +40,7 @@ class CarSession(
     /** The driver left Android Auto on purpose; stay on Closed until they tap to reopen. */
     private fun closeAa() {
         aaWatchdog.removeCallbacksAndMessages(null)
+        dev.caraalink.input.SteeringMediaSession.setActive(context, false)
         dev.caraalink.aa.AaSessionProbe.active?.stop()
         display.showStatus(CarScreen.CLOSED)
     }
@@ -86,7 +85,12 @@ class CarSession(
     }
 
     private fun channels(): (String) -> AdbTransport.StreamHandler? {
-        val pxc = PxcChannel(logger, { info -> onClientInfo(info) }, features::replyBody).also { this.pxc = it }
+        val pxc = PxcChannel(
+            logger,
+            { info -> onClientInfo(info) },
+            features::replyBody,
+            onKey = { cmd, body -> dev.caraalink.input.SteeringKeyRouter.handlePxcKey(context, cmd, body) },
+        ).also { this.pxc = it }
         val ctrl = MirrorControlChannel(logger, this, context)
         val data = MirrorDataChannel(logger, this)
         return { service ->
@@ -117,6 +121,7 @@ class CarSession(
         pollThread = null
         AndroidAutoServer.cancelNeedsTap(context)
         dev.caraalink.aa.AaReconnectBus.onVideoSettingsChanged = null
+        dev.caraalink.input.SteeringMediaSession.setActive(context, false)
         // Closing an Android Auto connection mid-handshake wedges its server ("Already connected" later).
         if (!keepAndroidAuto) dev.caraalink.aa.AaSessionProbe.active?.stop()
         aaDecoder?.stop()
@@ -257,7 +262,6 @@ class CarSession(
     // off the stall threshold on each consecutive watchdog-triggered restart
     // instead of hammering it at the same fixed interval forever.
     private var watchdogRestartStreak = 0
-    private var helpedMarked = false
     private var inactiveSince = 0L
     private var statsAt = Triple(0L, 0L, 0L)
 
@@ -273,10 +277,10 @@ class CarSession(
         override fun run() {
             logStats()
             val probe = dev.caraalink.aa.AaSessionProbe.active
-            if (!helpedMarked && display.mode == CarDisplay.Mode.AA && probe?.hasReceivedVideo == true) {
-                helpedMarked = true
-                dev.caraalink.settings.AppSettings.setSupportHelped(context)
-            }
+            dev.caraalink.input.SteeringMediaSession.setActive(
+                context,
+                display.mode == CarDisplay.Mode.AA && probe?.isInputReady == true,
+            )
             if (display.mode == CarDisplay.Mode.AA) {
                 if (probe == null) {
                     // Session ended on its own (AA's Exit sends SHUTDOWN_REQUEST); don't leave a frozen frame up.
@@ -434,14 +438,7 @@ class CarSession(
         // First point the car display exists; once per session, since every CONFIG_CAPTURE lands here.
         if (!autoLaunchedAa) {
             autoLaunchedAa = true
-            // Re-checked here: wireless reaches this point seconds after the user may have tapped «دعمت قبل كده».
-            if (showSupportPage && !dev.caraalink.settings.AppSettings.supported(context)) {
-                logger.log("showing the monthly support page before Android Auto")
-                dev.caraalink.settings.AppSettings.setSupportCarPageShownAt(context, System.currentTimeMillis())
-                display.showStatus(CarScreen.SUPPORT)
-            } else {
-                openAndroidAuto()
-            }
+            openAndroidAuto()
         }
     }
 
@@ -463,7 +460,11 @@ class CarSession(
 
     override fun onKey(key: Int) {
         logger.log("car key $key")
-        if (key == MirrorControlChannel.KEY_HOME || key == MirrorControlChannel.KEY_BACK) closeAa()
+        if (key == MirrorControlChannel.KEY_HOME || key == MirrorControlChannel.KEY_BACK) {
+            closeAa()
+        } else {
+            dev.caraalink.input.SteeringKeyRouter.handleCarKey(context, key, "CARBIT_KEY")
+        }
     }
 
     override fun onDataStreamOpen(stream: MirrorStream) {
@@ -595,7 +596,7 @@ class CarSession(
 
         /** Automatic reopens (restarts, retries, polls) must not undo an unplug or a deliberate exit. */
         internal fun mayAutoOpenAa(released: Boolean, screen: CarScreen): Boolean =
-            !released && screen != CarScreen.CLOSED && screen != CarScreen.SUPPORT
+            !released && screen != CarScreen.CLOSED
 
         /** A still screen is fine while Android Auto answers pings; its clock still redraws every minute. */
         internal fun aaStalled(silentMs: Long, videoStaleMs: Long, silentLimitMs: Long): Boolean =

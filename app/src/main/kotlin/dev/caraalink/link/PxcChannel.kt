@@ -19,6 +19,8 @@ class PxcChannel(
     private val onClientInfo: (JSONObject) -> Unit,
     /** Body for the reply to a car request, or null for an empty ack. */
     private val replyBody: (cmd: Int) -> ByteArray? = { null },
+    /** Called for C2P control messages that may carry a steering-wheel/media key payload. */
+    private val onKey: (cmd: Int, body: ByteArray) -> Unit = { _, _ -> },
 ) : AdbTransport.StreamHandler {
 
     private val buffers = HashMap<Int, ByteArray>()
@@ -110,7 +112,12 @@ class PxcChannel(
                 runCatching { onClientInfo(JSONObject(String(body, Charsets.UTF_8))) }
                 stream.write(head(cmd + 1, clientInfoReply(), 0))
             }
-            needsReply(cmd) -> stream.write(head(cmd + 1, replyBody(cmd) ?: ByteArray(0), 0))
+            else -> {
+                if (cmd != HEARTBEAT && body.isNotEmpty()) {
+                    onKey(cmd, body)
+                }
+                if (needsReply(cmd)) stream.write(head(cmd + 1, replyBody(cmd) ?: ByteArray(0), 0))
+            }
         }
     }
 

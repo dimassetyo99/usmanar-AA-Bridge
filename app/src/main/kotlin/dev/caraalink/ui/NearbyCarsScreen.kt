@@ -10,13 +10,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.sp
-import dev.caraalink.ui.theme.Dash
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,17 +35,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.caraalink.R
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.settings.AppSettings
+import dev.caraalink.ui.theme.LocalErtigaColors
 import dev.caraalink.wireless.NearbyDevice
 import dev.caraalink.wireless.WirelessLink
 import dev.caraalink.wireless.listOrder
@@ -62,6 +60,7 @@ internal val NEARBY_PERMISSION =
 @Composable
 fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     val context = LocalContext.current
+    val colors = LocalErtigaColors.current
     val activity = context as? android.app.Activity
     val remembered = remember { AppSettings.wirelessCar(context) }
     var granted by remember { mutableStateOf(context.checkSelfPermission(NEARBY_PERMISSION) == PackageManager.PERMISSION_GRANTED) }
@@ -74,7 +73,6 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
         asks++
     }
 
-    // Settings and the Wi-Fi panel can change both while this screen is away, so re-read them on resume.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -102,15 +100,14 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
         }
     }
 
-    SubScreen(stringResource(R.string.nearby_title), onBack) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+    ErtigaSubScreen(stringResource(R.string.nearby_title), onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 !granted -> NoticeCard(
                     title = stringResource(R.string.nearby_permission_title),
                     body = stringResource(R.string.nearby_permission_body),
                     button = stringResource(R.string.setup_perm_button),
                 ) {
-                    // After "Don't allow" with no rationale left, Android shows no dialog; only app settings can grant it.
                     if (asks > 0 && activity?.shouldShowRequestPermissionRationale(NEARBY_PERMISSION) == false) {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -124,13 +121,24 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                     title = stringResource(R.string.home_wifi_off_title),
                     body = stringResource(R.string.home_wifi_off_body),
                     button = stringResource(R.string.home_wifi_settings),
-                    amber = true,
+                    warning = true,
                 ) { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
                 else -> {
-                    Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Row(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.primary,
+                        )
                         Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.nearby_looking), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.nearby_looking),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
                     }
                     peers.forEach { device ->
                         val isRemembered = remembered?.address.equals(device.address, ignoreCase = true)
@@ -139,67 +147,71 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                             isRemembered -> R.string.nearby_your_car
                             else -> R.string.nearby_tap
                         }
-                        NearbyRow(device, stringResource(note), glow = isRemembered, enabled = connecting == null) {
+                        NearbyRow(device, stringResource(note), highlighted = isRemembered, enabled = connecting == null) {
                             connecting = device.address
                             startWireless(context, device.address, device.name)
                             onConnecting()
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(R.string.nearby_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                     )
                 }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun NearbyRow(device: NearbyDevice, note: String, highlighted: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = LocalErtigaColors.current
+    ErtigaCard(
+        borderColor = if (highlighted) colors.primary else colors.border,
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (device.isCar) colors.primary.copy(alpha = 0.14f) else colors.surfaceSubtle),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(if (device.isCar) R.drawable.ic_car else R.drawable.ic_devices),
+                    contentDescription = null,
+                    tint = if (device.isCar) colors.primary else colors.textSecondary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(device.name, color = colors.textPrimary, style = MaterialTheme.typography.titleSmall)
+                Text(note, color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
 
-/** One nearby device as a dashboard tile; the remembered car glows. */
 @Composable
-private fun NearbyRow(device: NearbyDevice, note: String, glow: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(shape)
-            .background(Dash.Tile)
-            .border(1.dp, if (glow) Dash.Teal.copy(alpha = 0.8f) else Dash.TileBorder, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(42.dp).background(if (device.isCar) Dash.GlowTeal else Dash.Track, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(if (device.isCar) R.drawable.ic_car else R.drawable.ic_devices),
-                contentDescription = null,
-                tint = if (device.isCar) Dash.Teal else Dash.Muted,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(device.name, color = Dash.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(note, color = Dash.Muted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun NoticeCard(title: String, body: String, button: String, amber: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape).background(Dash.Tile).border(1.dp, Dash.TileBorder, shape).padding(20.dp),
-    ) {
-        Text(title, color = Dash.Text, style = MaterialTheme.typography.titleMedium)
+private fun NoticeCard(title: String, body: String, button: String, warning: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalErtigaColors.current
+    ErtigaCard {
+        Text(title, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
-        Text(body, color = Dash.Muted, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(16.dp))
-        if (amber) AmberButton(button, onClick) else GlowButton(button, onClick)
+        Text(body, color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(14.dp))
+        PrimaryActionButton(
+            text = button,
+            onClick = onClick,
+            containerColor = if (warning) colors.warning else colors.primary,
+        )
     }
 }

@@ -5,17 +5,21 @@ import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -39,7 +43,7 @@ import dev.caraalink.aa.AaTlsReceiver
 import dev.caraalink.aa.AaVersionProbe
 import dev.caraalink.connection.AppThemeMode
 import dev.caraalink.connection.ConnectionManager
-import dev.caraalink.service.UsbLinkForegroundService
+import dev.caraalink.input.SteeringKeyRouter
 import dev.caraalink.settings.AppSettings
 import dev.caraalink.ui.AboutScreen
 import dev.caraalink.ui.ConnectionScreen
@@ -60,6 +64,13 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (SteeringKeyRouter.handleKeyEvent(this, event, "ACTIVITY")) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,44 +138,52 @@ class MainActivity : ComponentActivity() {
                     containerColor = colors.background,
                     bottomBar = {
                         if (showBottomBar) {
-                            NavigationBar(
-                                containerColor = colors.surface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                val navColors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = colors.primary,
-                                    selectedTextColor = colors.primary,
-                                    unselectedIconColor = colors.textSecondary,
-                                    unselectedTextColor = colors.textSecondary,
-                                    indicatorColor = colors.primary.copy(alpha = 0.12f),
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(colors.border),
                                 )
-                                NavigationBarItem(
-                                    selected = screen == Screen.HOME,
-                                    onClick = { screen = Screen.HOME },
-                                    icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                                    label = { Text(stringResource(R.string.nav_home)) },
-                                    colors = navColors,
-                                )
-                                NavigationBarItem(
-                                    selected = screen == Screen.CONNECTION,
-                                    onClick = { screen = Screen.CONNECTION },
-                                    icon = {
-                                        Icon(
-                                            painterResource(R.drawable.ic_usb),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    },
-                                    label = { Text(stringResource(R.string.nav_connection)) },
-                                    colors = navColors,
-                                )
-                                NavigationBarItem(
-                                    selected = screen == Screen.SETTINGS,
-                                    onClick = { screen = Screen.SETTINGS },
-                                    icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                    label = { Text(stringResource(R.string.nav_settings)) },
-                                    colors = navColors,
-                                )
+                                NavigationBar(
+                                    containerColor = colors.surface,
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    val navColors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = colors.primary,
+                                        selectedTextColor = colors.primary,
+                                        unselectedIconColor = colors.textSecondary,
+                                        unselectedTextColor = colors.textSecondary,
+                                        indicatorColor = colors.primary.copy(alpha = 0.12f),
+                                    )
+                                    NavigationBarItem(
+                                        selected = screen == Screen.HOME,
+                                        onClick = { screen = Screen.HOME },
+                                        icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_home)) },
+                                        colors = navColors,
+                                    )
+                                    NavigationBarItem(
+                                        selected = screen == Screen.CONNECTION,
+                                        onClick = { screen = Screen.CONNECTION },
+                                        icon = {
+                                            Icon(
+                                                painterResource(R.drawable.ic_usb),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.nav_connect)) },
+                                        colors = navColors,
+                                    )
+                                    NavigationBarItem(
+                                        selected = screen == Screen.SETTINGS,
+                                        onClick = { screen = Screen.SETTINGS },
+                                        icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_settings)) },
+                                        colors = navColors,
+                                    )
+                                }
                             }
                         }
                     },
@@ -172,8 +191,7 @@ class MainActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
-                            .let { if (!showBottomBar) it else it.systemBarsPadding() },
+                            .padding(innerPadding),
                     ) {
                         when (screen) {
                             Screen.SETUP -> SetupScreen(

@@ -1,7 +1,6 @@
 package dev.caraalink.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +24,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +58,7 @@ fun ConnectionScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.conn_manager_title),
+                text = stringResource(R.string.nav_connect),
                 style = MaterialTheme.typography.headlineSmall,
                 color = colors.textPrimary,
             )
@@ -86,8 +82,6 @@ fun ConnectionScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // USB Connection Card
-            SectionTitle(stringResource(R.string.conn_usb_section))
             ErtigaCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -121,11 +115,9 @@ fun ConnectionScreen(
                         onClick = { ConnectionManager.connectUsb(context) },
                     )
                 }
-            }
 
-            // Wireless Connection Card
-            SectionTitle(stringResource(R.string.conn_wireless_section))
-            ErtigaCard {
+                HorizontalDivider(Modifier.padding(vertical = 14.dp), color = colors.border)
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painterResource(R.drawable.ic_wifi),
@@ -136,7 +128,7 @@ fun ConnectionScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (status.wifiEnabled) stringResource(R.string.status_on) else stringResource(R.string.home_wifi_off_title),
+                            text = if (status.wifiEnabled) stringResource(R.string.conn_wireless_section) else stringResource(R.string.home_wifi_off_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.textPrimary,
                         )
@@ -154,7 +146,6 @@ fun ConnectionScreen(
                 )
             }
 
-            // Automation Toggles
             SectionTitle(stringResource(R.string.conn_automation_section))
             ErtigaCard {
                 Row(
@@ -180,10 +171,7 @@ fun ConnectionScreen(
                     )
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    color = colors.border,
-                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -207,38 +195,25 @@ fun ConnectionScreen(
                         onCheckedChange = { ConnectionManager.setAutoReconnect(context, it) },
                     )
                 }
-            }
 
-            // Preferred Connection Mode
-            SectionTitle(stringResource(R.string.conn_preferred_mode))
-            ErtigaCard {
-                val modes = listOf(
-                    PreferredConnectionMode.AUTOMATIC to stringResource(R.string.conn_mode_auto),
-                    PreferredConnectionMode.USB_PREFERRED to stringResource(R.string.conn_mode_usb),
-                    PreferredConnectionMode.WIRELESS_PREFERRED to stringResource(R.string.conn_mode_wireless),
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.border)
+
+                Text(
+                    text = stringResource(R.string.conn_preferred_mode),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
                 )
-                modes.forEach { (mode, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { ConnectionManager.setPreferredMode(context, mode) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = uiState.preferredMode == mode,
-                            onClick = { ConnectionManager.setPreferredMode(context, mode) },
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.textPrimary,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
+                SegmentedSelector(
+                    options = listOf(
+                        PreferredConnectionMode.AUTOMATIC to "Auto",
+                        PreferredConnectionMode.USB_PREFERRED to "USB",
+                        PreferredConnectionMode.WIRELESS_PREFERRED to "Wireless",
+                    ),
+                    selected = uiState.preferredMode,
+                    onSelect = { ConnectionManager.setPreferredMode(context, it) },
+                )
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.conn_mode_note),
                     style = MaterialTheme.typography.bodyMedium,
@@ -246,7 +221,6 @@ fun ConnectionScreen(
                 )
             }
 
-            // Last Connected Device
             SectionTitle(stringResource(R.string.conn_last_device))
             ErtigaCard {
                 val car = uiState.rememberedCar
@@ -299,7 +273,7 @@ fun ConnectionScreen(
                 onClick = onOpenDiagnostics,
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

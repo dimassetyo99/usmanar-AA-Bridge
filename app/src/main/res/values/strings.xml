@@ -225,18 +225,20 @@
     <string name="link_wireless_short">Wireless</string>
     <string name="link_cable_short">USB</string>
 
-    <!-- Support strings retained for existing SupportDialog compatibility -->
-    <string name="support_if_helped" translatable="false">Dukung pengembang upstream AA-Bridge</string>
-    <string name="support_popup_body" translatable="false">Aplikasi ini dibangun di atas proyek open-source AA-Bridge oleh Ali Morgan.</string>
-    <string name="support_action" translatable="false">Dukungan Upstream</string>
-    <string name="support_not_now" translatable="false">Nanti</string>
-    <string name="support_already" translatable="false">Sudah</string>
-    <string name="support_thanks" translatable="false">Terima kasih!</string>
-    <string name="support_banner" translatable="false">Proyek open-source berbasis AA-Bridge</string>
-    <string name="support_instapay" translatable="false">InstaPay</string>
-    <string name="support_paypal" translatable="false">PayPal</string>
-    <string name="support_not_in_egypt" translatable="false">PayPal</string>
-    <string name="support_in_egypt" translatable="false">InstaPay</string>
-    <string name="car_support_line" translatable="false">Ertiga Connect — Android Auto Companion</string>
-    <string name="car_support_open_aa" translatable="false">Buka Android Auto</string>
+    <!-- Steering Wheel Controls -->
+    <string name="steering_section">Steering Wheel Controls</string>
+    <string name="steering_toggle_title">Tombol Setir &amp; Media</string>
+    <string name="steering_toggle_desc">Teruskan tombol Play/Pause, Next, Prev, dan Voice dari setir ke Android Auto.</string>
+    <string name="steering_status_label">Tombol Setir</string>
+    <string name="steering_status_on">Aktif</string>
+    <string name="steering_status_off">Nonaktif</string>
+    <string name="steering_test_title">Tes Tombol Media</string>
+    <string name="steering_test_desc">Kirim perintah media uji coba untuk memastikan jalur Android Auto atau pemutar musik merespons.</string>
+    <string name="steering_test_sent">Perintah %1$s dikirim (%2$s)</string>
+    <string name="steering_prev">Prev</string>
+    <string name="steering_play_pause">Play/Pause</string>
+    <string name="steering_next">Next</string>
+    <string name="home_duration_label">DURASI</string>
+    <string name="home_connect_action">Connect</string>
+    <string name="nav_connect">Connect</string>
 </resources>

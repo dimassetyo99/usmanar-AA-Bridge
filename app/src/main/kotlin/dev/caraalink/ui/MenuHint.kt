@@ -19,29 +19,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.caraalink.ui.theme.LocalErtigaColors
 
-/** Picture of what to tap in Android Auto: the ⋮ button, then [highlight] in its menu. */
+/** Visual hint showing the ⋮ menu action to tap inside Android Auto. */
 @Composable
 fun MenuHint(highlight: String, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LocalErtigaColors.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier.size(40.dp).background(colors.surfaceVariant, CircleShape),
+            Modifier.size(36.dp).background(colors.surfaceSubtle, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = colors.onSurfaceVariant)
+            Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
         }
-        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
         Text(
             highlight,
             modifier = Modifier
-                .background(colors.primaryContainer, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            color = colors.onPrimaryContainer,
+                .background(colors.primary.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            color = colors.primary,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
         )

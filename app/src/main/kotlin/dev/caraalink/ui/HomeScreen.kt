@@ -18,12 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,12 +42,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import dev.caraalink.BuildConfig
 import dev.caraalink.R
 import dev.caraalink.aa.AndroidAutoServer
 import dev.caraalink.connection.CarLink
@@ -56,6 +54,7 @@ import dev.caraalink.connection.ConnectionManagerUiState
 import dev.caraalink.connection.ManagedConnectionState
 import dev.caraalink.connection.RecentConnectionResult
 import dev.caraalink.service.UsbLinkForegroundService
+import dev.caraalink.settings.AppSettings
 import dev.caraalink.ui.theme.LocalErtigaColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,6 +101,7 @@ fun HomeScreen(
     val colors = LocalErtigaColors.current
     val uiState by ConnectionManager.uiState.collectAsState()
     val serverRunning = rememberServerRunning()
+    val steeringEnabled = remember(uiState.state) { AppSettings.steeringControlsEnabled(context) }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val isConnected = uiState.state == ManagedConnectionState.CONNECTED_USB ||
@@ -113,89 +113,9 @@ fun HomeScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background),
-    ) {
-        ErtigaBrandHeader(
-            versionName = BuildConfig.VERSION_NAME,
-            trailing = {
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.settings),
-                        tint = colors.textSecondary,
-                    )
-                }
-            },
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ConnectionOverviewCard(
-                uiState = uiState,
-                serverRunning = serverRunning,
-                nowMs = nowMs,
-            )
-
-            HomePrimaryActions(
-                uiState = uiState,
-                serverRunning = serverRunning,
-                onOpenNearby = onOpenNearby,
-                onOpenConnection = onOpenConnection,
-            )
-
-            uiState.suggestion?.let { found ->
-                ErtigaCard(
-                    borderColor = colors.accent.copy(alpha = 0.6f),
-                    modifier = Modifier.clickable {
-                        ConnectionManager.connectWireless(context, found.address, found.name)
-                    },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painterResource(R.drawable.ic_car),
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.home_found_nearby, found.name),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textPrimary,
-                        )
-                    }
-                }
-            }
-
-            SectionTitle(stringResource(R.string.home_quick_info))
-            QuickInfoGrid(uiState)
-
-            SectionTitle(stringResource(R.string.home_recent_connection))
-            RecentConnectionCard(uiState)
-
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-@Composable
-private fun ConnectionOverviewCard(
-    uiState: ConnectionManagerUiState,
-    serverRunning: Boolean,
-    nowMs: Long,
-) {
-    val colors = LocalErtigaColors.current
     val (statusLabel, dotColor) = when {
         !serverRunning && uiState.state == ManagedConnectionState.IDLE ->
-            stringResource(R.string.home_needs_tap_title) to colors.warning
+            stringResource(R.string.state_off) to colors.warning
         uiState.state == ManagedConnectionState.CONNECTED_USB ->
             stringResource(R.string.state_connected_usb) to colors.success
         uiState.state == ManagedConnectionState.CONNECTED_WIRELESS ->
@@ -212,16 +132,106 @@ private fun ConnectionOverviewCard(
             stringResource(R.string.state_permission_required) to colors.warning
         uiState.state == ManagedConnectionState.DISCONNECTED ->
             stringResource(R.string.state_disconnected) to colors.textSecondary
-        else -> stringResource(R.string.state_idle) to colors.textSecondary
+        else -> stringResource(R.string.state_idle) to colors.success
     }
 
-    val transportLabel = when (uiState.transport) {
-        CarLink.CABLE -> stringResource(R.string.home_transport_usb)
-        CarLink.WIRELESS -> stringResource(R.string.home_transport_wireless)
-        CarLink.NONE -> stringResource(R.string.home_transport_none)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background),
+    ) {
+        ErtigaBrandHeader(
+            trailing = { StatusPill(label = statusLabel, dotColor = dotColor) },
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HeroConnectionCard(
+                uiState = uiState,
+                serverRunning = serverRunning,
+                nowMs = nowMs,
+                onOpenNearby = onOpenNearby,
+                onOpenConnection = onOpenConnection,
+            )
+
+            uiState.suggestion?.let { found ->
+                ErtigaCard(
+                    borderColor = colors.accent.copy(alpha = 0.5f),
+                    modifier = Modifier.clickable {
+                        ConnectionManager.connectWireless(context, found.address, found.name)
+                    },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_car),
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.home_found_nearby, found.name),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+            }
+
+            SectionTitle(stringResource(R.string.home_quick_info))
+            QuickStatusGrid(
+                uiState = uiState,
+                steeringEnabled = steeringEnabled,
+                onTapServer = { AndroidAutoServer.openSettings(context) },
+                onTapUsb = onOpenConnection,
+                onTapWifi = { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) },
+                onTapSteering = onOpenSettings,
+            )
+
+            uiState.recentConnection?.let { recent ->
+                SectionTitle(stringResource(R.string.home_recent_connection))
+                RecentConnectionRow(recent)
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun HeroConnectionCard(
+    uiState: ConnectionManagerUiState,
+    serverRunning: Boolean,
+    nowMs: Long,
+    onOpenNearby: () -> Unit,
+    onOpenConnection: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = LocalErtigaColors.current
+
+    val title = when {
+        !serverRunning -> stringResource(R.string.home_needs_tap_title)
+        uiState.wifiOff -> stringResource(R.string.home_wifi_off_title)
+        uiState.state == ManagedConnectionState.CONNECTED_USB ||
+            uiState.state == ManagedConnectionState.CONNECTED_WIRELESS ->
+            uiState.deviceName ?: uiState.rememberedCar?.name ?: stringResource(R.string.home_connected_title)
+        else -> uiState.deviceName ?: uiState.rememberedCar?.name ?: stringResource(R.string.home_ready_title)
     }
 
-    val bodyText = when {
+    val subtitle = when {
         !serverRunning -> stringResource(R.string.home_needs_tap_body)
         uiState.wifiOff -> stringResource(R.string.home_wifi_off_body)
         uiState.state == ManagedConnectionState.CONNECTED_USB ||
@@ -242,69 +252,47 @@ private fun ConnectionOverviewCard(
         else -> stringResource(R.string.home_ready_body)
     }
 
+    val transportLabel = when (uiState.transport) {
+        CarLink.CABLE -> stringResource(R.string.home_transport_usb)
+        CarLink.WIRELESS -> stringResource(R.string.home_transport_wireless)
+        CarLink.NONE -> null
+    }
+
     ErtigaCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.home_connection_overview),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.textSecondary,
-            )
-            StatusPill(label = statusLabel, dotColor = dotColor)
-        }
-
-        Spacer(Modifier.height(14.dp))
-
         Text(
-            text = uiState.deviceName ?: uiState.rememberedCar?.name ?: stringResource(R.string.nearby_your_car),
+            text = title,
             style = MaterialTheme.typography.headlineMedium,
             color = colors.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-
-        Spacer(Modifier.height(4.dp))
-
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = bodyText,
+            text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
 
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surfaceSubtle)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.tile_link),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = transportLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.textPrimary,
-                )
-            }
-            val since = uiState.connectedSinceMs
-            if (since != null) {
-                Column(horizontalAlignment = Alignment.End) {
+        val since = uiState.connectedSinceMs
+        if (transportLabel != null || since != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceSubtle)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (transportLabel != null) {
                     Text(
-                        text = "DURASI",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
+                        text = transportLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
                     )
+                }
+                if (since != null) {
                     Text(
                         text = formatDuration(nowMs - since),
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
@@ -313,20 +301,9 @@ private fun ConnectionOverviewCard(
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun HomePrimaryActions(
-    uiState: ConnectionManagerUiState,
-    serverRunning: Boolean,
-    onOpenNearby: () -> Unit,
-    onOpenConnection: () -> Unit,
-) {
-    val context = LocalContext.current
-    val colors = LocalErtigaColors.current
+        Spacer(Modifier.height(18.dp))
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             !serverRunning -> {
                 PrimaryActionButton(
@@ -341,6 +318,7 @@ private fun HomePrimaryActions(
                     onClick = { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) },
                     containerColor = colors.warning,
                 )
+                Spacer(Modifier.height(8.dp))
                 SecondaryActionButton(
                     text = stringResource(R.string.home_retry_connection),
                     onClick = { ConnectionManager.retry(context) },
@@ -371,6 +349,7 @@ private fun HomePrimaryActions(
                         if (!ConnectionManager.retry(context)) onOpenNearby()
                     },
                 )
+                Spacer(Modifier.height(8.dp))
                 SecondaryActionButton(
                     text = stringResource(R.string.home_choose_car),
                     onClick = onOpenNearby,
@@ -385,6 +364,7 @@ private fun HomePrimaryActions(
                         }
                     },
                 )
+                Spacer(Modifier.height(8.dp))
                 SecondaryActionButton(
                     text = stringResource(R.string.home_connect_wireless),
                     onClick = onOpenNearby,
@@ -395,21 +375,34 @@ private fun HomePrimaryActions(
 }
 
 @Composable
-private fun QuickInfoGrid(uiState: ConnectionManagerUiState) {
+private fun QuickStatusGrid(
+    uiState: ConnectionManagerUiState,
+    steeringEnabled: Boolean,
+    onTapServer: () -> Unit,
+    onTapUsb: () -> Unit,
+    onTapWifi: () -> Unit,
+    onTapSteering: () -> Unit,
+) {
     val colors = LocalErtigaColors.current
     val status = uiState.systemStatus
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickInfoTile(
+            QuickStatusTile(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.ic_server,
-                label = stringResource(R.string.status_aa_server),
+                label = stringResource(R.string.tile_server),
                 value = if (status.aaServerRunning) stringResource(R.string.status_running) else stringResource(R.string.status_stopped),
                 dotColor = if (status.aaServerRunning) colors.success else colors.warning,
-            )
-            QuickInfoTile(
+                onClick = onTapServer,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_server),
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            QuickStatusTile(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.ic_usb,
                 label = stringResource(R.string.status_usb),
                 value = if (status.usbAttached) {
                     status.usbAccessoryName ?: stringResource(R.string.status_attached)
@@ -417,67 +410,82 @@ private fun QuickInfoGrid(uiState: ConnectionManagerUiState) {
                     stringResource(R.string.status_not_attached)
                 },
                 dotColor = if (status.usbAttached) colors.success else colors.textSecondary,
-            )
+                onClick = onTapUsb,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_usb),
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickInfoTile(
+            QuickStatusTile(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.ic_wifi,
                 label = stringResource(R.string.status_wifi),
                 value = if (status.wifiEnabled) stringResource(R.string.status_on) else stringResource(R.string.status_off),
                 dotColor = if (status.wifiEnabled) colors.success else colors.warning,
-            )
-            QuickInfoTile(
+                onClick = onTapWifi,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_wifi),
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            QuickStatusTile(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.ic_devices,
-                label = stringResource(R.string.status_bluetooth),
-                value = when {
-                    !status.bluetoothAvailable -> stringResource(R.string.status_unavailable)
-                    status.bluetoothEnabled -> stringResource(R.string.status_on)
-                    else -> stringResource(R.string.status_off)
-                },
-                dotColor = if (status.bluetoothEnabled) colors.success else colors.textSecondary,
-            )
+                label = stringResource(R.string.steering_status_label),
+                value = if (steeringEnabled) stringResource(R.string.steering_status_on) else stringResource(R.string.steering_status_off),
+                dotColor = if (steeringEnabled) colors.primary else colors.textSecondary,
+                onClick = onTapSteering,
+            ) {
+                Icon(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun QuickInfoTile(
+private fun QuickStatusTile(
     modifier: Modifier,
-    iconRes: Int,
     label: String,
     value: String,
     dotColor: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
 ) {
     val colors = LocalErtigaColors.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .clip(shape)
             .background(colors.surface)
             .border(1.dp, colors.border, shape)
-            .padding(12.dp),
+            .clickable(onClick = onClick)
+            .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(18.dp),
-            )
+            icon()
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(CircleShape)
                     .background(dotColor),
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -496,59 +504,44 @@ private fun QuickInfoTile(
 }
 
 @Composable
-private fun RecentConnectionCard(uiState: ConnectionManagerUiState) {
+private fun RecentConnectionRow(recent: dev.caraalink.connection.RecentConnection) {
     val colors = LocalErtigaColors.current
-    val recent = uiState.recentConnection
+    val formattedTime = remember(recent.timestampMs) {
+        SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(recent.timestampMs))
+    }
+    val transportName = when (recent.transport) {
+        CarLink.CABLE -> stringResource(R.string.home_transport_usb)
+        CarLink.WIRELESS -> stringResource(R.string.home_transport_wireless)
+        CarLink.NONE -> "-"
+    }
+    val (resultText, resultColor) = when (recent.result) {
+        RecentConnectionResult.SUCCESS -> stringResource(R.string.state_connected) to colors.success
+        RecentConnectionResult.FAILED -> stringResource(R.string.state_error) to colors.error
+        RecentConnectionResult.DISCONNECTED -> stringResource(R.string.state_disconnected) to colors.textSecondary
+    }
     ErtigaCard {
-        if (recent == null) {
-            Text(
-                text = stringResource(R.string.home_no_recent_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.textPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.home_no_recent_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary,
-            )
-        } else {
-            val formattedTime = remember(recent.timestampMs) {
-                SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(recent.timestampMs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = recent.deviceName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "$transportName · $formattedTime",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
             }
-            val transportName = when (recent.transport) {
-                CarLink.CABLE -> stringResource(R.string.home_transport_usb)
-                CarLink.WIRELESS -> stringResource(R.string.home_transport_wireless)
-                CarLink.NONE -> "-"
-            }
-            val (resultText, resultColor) = when (recent.result) {
-                RecentConnectionResult.SUCCESS -> stringResource(R.string.state_connected) to colors.success
-                RecentConnectionResult.FAILED -> stringResource(R.string.state_error) to colors.error
-                RecentConnectionResult.DISCONNECTED -> stringResource(R.string.state_disconnected) to colors.textSecondary
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = recent.deviceName,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "$transportName • $formattedTime",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                StatusPill(label = resultText, dotColor = resultColor)
-            }
+            Spacer(Modifier.width(8.dp))
+            StatusPill(label = resultText, dotColor = resultColor)
         }
     }
 }

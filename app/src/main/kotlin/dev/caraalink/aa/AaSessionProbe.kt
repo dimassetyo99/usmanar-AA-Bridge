@@ -67,6 +67,8 @@ class AaSessionProbe(
         private const val TAG = "AaSessionProbe"
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 1_000L
         private const val SENSOR_NIGHT_MODE = 10L
+        private const val KEY_PRESS_GAP_MS = 60L
+        private const val KEY_PRESS_GAP_US = KEY_PRESS_GAP_MS * 1_000L
 
         @Volatile
         var active: AaSessionProbe? = null
@@ -268,6 +270,49 @@ class AaSessionProbe(
     /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */
     fun sendTouch(x: Int, y: Int, action: Int, pointerId: Int = 0) {
         sendTouch(listOf(Triple(x, y, pointerId)), 0, action)
+    }
+
+    /** True when the encrypted Android Auto transport is live and ready to accept INPUT_SOURCE reports. */
+    val isInputReady: Boolean
+        get() = activeChannel != null && isConnectionActive
+
+    /**
+     * Sends a steering-wheel / media key press + release on the INPUT_SOURCE channel:
+     * `InputReport{ timestamp=1 (us), key_event=2 { key=1 (repeated) [{ keycode=1,
+     * down=2, metastate=3, longpress=4 }] } }` using a realistic 60 ms gap between
+     * down and up so Android Auto media and voice apps reliably register the press.
+     */
+    fun sendKey(keyCode: Int, longPress: Boolean = false): Boolean {
+        val channel = activeChannel ?: return false
+        if (!isConnectionActive) return false
+        return runCatching {
+            touchExecutor.execute {
+                val tsDown = System.nanoTime() / 1000L
+                val press = buildKeyReport(keyCode, down = true, timestampUs = tsDown, longPress = longPress)
+                val release = buildKeyReport(keyCode, down = false, timestampUs = tsDown + KEY_PRESS_GAP_US, longPress = false)
+                runCatching {
+                    channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, press)
+                    Thread.sleep(KEY_PRESS_GAP_MS)
+                    channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, release)
+                }.onFailure { Log.w(TAG, "sendKey($keyCode) failed", it) }
+            }
+        }.isSuccess
+    }
+
+    private fun buildKeyReport(keyCode: Int, down: Boolean, timestampUs: Long, longPress: Boolean): ByteArray {
+        val keyEvent = AaProtobuf.Writer()
+            .int(1, keyCode)
+            .bool(2, down)
+            .int(3, 0)
+            .bool(4, longPress)
+            .build()
+        val keyEvents = AaProtobuf.Writer()
+            .message(1, keyEvent)
+            .build()
+        return AaProtobuf.Writer()
+            .varint(1, timestampUs)
+            .message(2, keyEvents)
+            .build()
     }
 
     /** Makes a live phone send something, so the watchdog can tell a still screen from a dead session. */
